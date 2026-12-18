@@ -46,7 +46,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 </header>
 
 <style>
-.band{background:var(--wine2);padding:22px 0 26px}.band[hidden]{display:none}
+.band{background:var(--wine2);padding:22px 0 26px}[hidden]{display:none!important}
 .band h2{font-size:clamp(24px,4vw,32px);margin-bottom:6px}
 .band p{color:var(--mute);margin:0 0 16px;font-size:15px}
 .pw{container-type:inline-size}
@@ -103,7 +103,7 @@ mark{background:#f8de86;color:#3d3043;border-radius:3px}
 #more[hidden]{display:none}
 .empty{padding:30px;text-align:center;color:var(--mute);background:var(--card);border-radius:14px;border:1px dashed var(--line)}
 </style>
-<main class="wrap">
+<main class="wrap" id="list">
  <p id="meta"></p>
  <div id="res"></div>
  <button id="more" hidden>แสดงเพิ่ม</button>
@@ -140,9 +140,10 @@ const full=s=>String(s).toLowerCase().replace(/คุณ/g,'').replace(/[\s\-+()
 const isVip=s=>/vip/i.test(s);
 G.forEach(g=>{g.vip=isVip(g.g);g.k=full(g.n+g.g);g.kl=norm(g.n+g.g);g.tn=parseInt(g.t)||999});
 const sideOf=Object.fromEntries(T.map(t=>[t[0],t[2]]));
-const filters=[['all','ทั้งหมด'],['เจ้าบ่าว','ฝั่งเจ้าบ่าว'],['เจ้าสาว','ฝั่งเจ้าสาว'],['vip','แขก VIP'],['none','ยังไม่มีโต๊ะ']];
-let f='all',lim=60;
-$('chips').innerHTML=filters.map(([k,l])=>`<button data-f="${k}" aria-pressed="${k==='all'}">${l}</button>`).join('');
+const filters=[['plan','แผนผังโต๊ะ'],['all','รายชื่อทั้งหมด'],['เจ้าบ่าว','ฝั่งเจ้าบ่าว'],['เจ้าสาว','ฝั่งเจ้าสาว'],['vip','แขก VIP'],['none','ยังไม่มีโต๊ะ']];
+let f='plan',lim=60;
+const setF=k=>{f=k;document.querySelectorAll('#chips button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===k))};
+$('chips').innerHTML=filters.map(([k,l])=>`<button data-f="${k}" aria-pressed="${k==='plan'}">${l}</button>`).join('');
 const hl=(name,q)=>{
   if(!q)return esc(name);
   const qs=q.trim().replace(/^คุณ/,'');
@@ -157,12 +158,14 @@ function card(g,q){
 }
 function render(){
   const q=$('q').value; const a=full(q), b=norm(q);
-  $('clr').hidden=!q;$('tables').hidden=!!q.trim();
+  $('clr').hidden=!q;
+  if(q.trim()&&f==='plan')setF('all');
+  const pv=f==='plan';$('tables').hidden=!pv;$('tea').hidden=!pv;$('list').hidden=pv;
+  if(pv)return;
   let r=G.filter(g=>(f==='all'||(f==='none'?!g.t:f==='vip'?g.vip:g.s===f))&&(!a||g.k.includes(a)||g.kl.includes(b)));
   if(a) r.sort((x,y)=>(x.k.indexOf(a)<0)-(y.k.indexOf(a)<0)||x.tn-y.tn); else r.sort((x,y)=>x.tn-y.tn);
   const FL={all:'แขกทั้งหมด','เจ้าบ่าว':'แขกฝั่งเจ้าบ่าว','เจ้าสาว':'แขกฝั่งเจ้าสาว',vip:'แขก VIP',none:'แขกที่ยังไม่มีโต๊ะ'};
   $('meta').textContent=q?`พบ ${r.length} รายชื่อ`+(f==='all'?'':` ใน${FL[f]}`):`${FL[f]} ${r.length} รายชื่อ`+(f==='all'?' · พิมพ์บางส่วนของชื่อก็ค้นได้ ไม่ต้องพิมพ์วรรณยุกต์ให้ถูก':'');
-  document.querySelectorAll('#plan .pt').forEach(p=>p.classList.toggle('dim',f!=='all'&&!(f==='vip'?p.classList.contains('vip'):f==='เจ้าบ่าว'?!p.classList.contains('br'):f==='เจ้าสาว'?p.classList.contains('br'):false)));
   $('res').innerHTML=r.length?r.slice(0,a?r.length:lim).map(g=>card(g,q)).join(''):`<div class="empty">ไม่พบชื่อนี้ ลองพิมพ์สั้นลง เช่น นามสกุลอย่างเดียว หรือชื่อเล่น</div>`;
   $('more').hidden=!!a||r.length<=lim;
   $('more').textContent=`แสดงเพิ่ม (อีก ${r.length-lim})`;
@@ -170,7 +173,7 @@ function render(){
 $('q').addEventListener('input',()=>{lim=60;render()});
 $('clr').addEventListener('click',()=>{$('q').value='';lim=60;render();$('q').focus()});
 $('more').addEventListener('click',()=>{lim+=120;render()});
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;f=b.dataset.f;lim=60;document.querySelectorAll('#chips button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setF(b.dataset.f);lim=60;if(f==='plan'){$('q').value=''}render();scrollTo({top:0,behavior:'smooth'})});
 
 const P=[[1,1,-2,'แขกแม่เจ้าบ่าว (1)'],[2,2,0,'แขกแม่เจ้าบ่าว (2)'],[3,1,1,'แขกแม่เจ้าบ่าว (3)'],[4,2,2,'แขกแม่เจ้าบ่าว (4)'],[5,1,3,'แขกแม่เจ้าบ่าว (5)'],[6,2,5,'แขกแม่เจ้าบ่าว (6)'],[7,1,6,'แขกแม่เจ้าบ่าว (7)'],[8,2,8,'แขกแม่เจ้าบ่าว (8)'],[9,1,9,'แขกแม่เจ้าบ่าว (9)'],[10,2,10,'แขกแม่เจ้าบ่าว (โยคะ)'],[11,1,11,'แขกแม่เจ้าบ่าว (ช่างทอง)'],[12,2,13,'แขกแม่เจ้าบ่าว (บางกะจะ)'],
 [13,6,0,'ญาติพ่อเจ้าบ่าว (1)'],[14,7,0,'ญาติพ่อเจ้าบ่าว (2)'],[15,5,2,'ญาติแม่เจ้าบ่าว (1)'],[16,6,2,'ญาติแม่เจ้าบ่าว (2)'],[17,7,2,'ญาติแม่เจ้าบ่าว (3)'],[18,5,4,'ญาติพ่อ&แม่เจ้าบ่าว'],[19,6,4,'ศาลหลักเมือง (3)'],[20,7,4,'ศาลหลักเมือง (1) VIP'],[21,5,6,'แขกพ่อเจ้าบ่าว (เบญจะ)'],[22,6,6,'ศาลหลักเมือง (4) + สำรอง'],[23,7,6,'ศาลหลักเมือง (2)'],
@@ -198,7 +201,7 @@ function showTable(n){
   document.querySelector(`#plan .pt[data-t="${n}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});
 }
 $('plan').addEventListener('click',e=>{const b=e.target.closest('.pt');if(b)showTable(b.dataset.t)});
-$('res').addEventListener('click',e=>{const b=e.target.closest('.tb[data-t]');if(b){$('tables').hidden=false;showTable(b.dataset.t)}});
+$('res').addEventListener('click',e=>{const b=e.target.closest('.tb[data-t]');if(b){$('q').value='';setF('plan');render();showTable(b.dataset.t)}});
 
 $('teacols').innerHTML=Object.entries(DATA.tea).map(([k,v])=>`<div><h3>${esc(k)}</h3><ol>${v.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`).join('');
 addEventListener('claude:export',e=>e.detail.setRows('#res',G.map(g=>({'ชื่อ':g.n,'โต๊ะ':g.t||'ยังไม่มีโต๊ะ','กลุ่ม':g.g,'ฝั่ง':g.s,'หมายเหตุ':g.h||''}))));
